@@ -59,15 +59,44 @@ arrange(desc(total_amount)) |>
 slice_head(n = 10)
 ```
 
-1. BIDEN VICTORY FUND - UNITEMIZED	99038384
-2. MILLER, JAMES	25000
-3. ROCKEFELLER, LARRY	16800
-4. HILAL, SAID	16000
-5. GANDHI, SAMIR	15600
-6. SAADIAN, BOBBY	15600
-7. ABRAMSON, RONALD D.	15000
-8. KHOSRAVI, FARHAD FRED	14000
-9. BIGGS, THOMAS H	12000
-10. BILES, BRIAN	11200
+1. BIDEN VICTORY FUND - UNITEMIZED	$9,903,8384
+2. MILLER, JAMES	$25,000
+3. ROCKEFELLER, LARRY	$16,800
+4. HILAL, SAID	$16,000
+5. GANDHI, SAMIR	$15,600
+6. SAADIAN, BOBBY	$15,600
+7. ABRAMSON, RONALD D.	$15,000
+8. KHOSRAVI, FARHAD FRED	$14,000
+9. BIGGS, THOMAS H	$12,000
+10. BILES, BRIAN	$11,200
 
 Just looking at the top 10 donors, there is no overlap between Clinton and Biden's campaign donors.
+
+Q3: Compile a list of the top 50 donors. Is there overlap between the two candidates?
+
+```{r}
+#finding the top 50 donors for Clinton
+Hillary_top_50 <- Hillary_2016 |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 50)
+```
+
+```{r}
+#finding the top 50 donors for Biden
+Biden_top_50 <- Biden_2020 |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 50)
+```
+
+```{r}
+#Next, finding if the two candidates have shared donors
+shared_donors <- inner_join(Hillary_top_50, Biden_top_50, 
+by=c("contributor_name" = "contributor_name"))
+View(shared_donors)
+```
+
+There is no names listed in the dataset shared_donors, which tells me that there are no shared top 50 donors between Clinton (2015-2016) and Biden (2019-2020)
