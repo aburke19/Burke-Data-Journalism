@@ -1,0 +1,45 @@
+---
+title: "FinalProject"
+output: html_document
+---
+
+```{r}
+#install.packages("tidytext")
+#install.packages("rvest")
+library(rvest)
+library(tidyverse)
+library(tidytext)
+```
+
+Q1: Of the individual donors in Hillary Clinton’s 2016 presidential campaign, who were the top 10 donors? How much did they donate?
+
+```{r}
+#loading in the data for Clinton's campaign donations from 2015-2016
+library(readr)
+Hillary_2016 <- read_csv("schedule_a-2026-11-30T15_12_10.csv")
+View(schedule_a_2026_11_30T15_12_10)
+```
+
+```{r}
+#finding the top 10 donors
+Hillary_top_10 <- Hillary_2016 |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 10)
+```
+
+Clinton's top 10 donors were collected from data from 2015-2016. The following are the top donors:
+1. HILLARY VICTORY FUND - UNITEMIZED	$6,358,482
+2. GOCKE, THOMAS	$20,000
+3. YOUNG, SAMUEL J.	$7,300
+4. AUSTIN, ALAN	$5,400
+5. BARSZCZ, MICHAEL	$5,400
+6. BEAUBIEN, JAMES	$5,400
+7. BURNETT, RILEY	$5,400
+8. BUXTON, BENJAMIN C.	$5,400
+9. CARDOZO, NANCY	$5,400
+10. CARROLL, DANIEL ASHTON	$5,400
+
+Q2: Who were the top 10 individual donors for Joe Biden's 2020 Presidential campaign? Was there any overlap from Clinton's campaign?
+
