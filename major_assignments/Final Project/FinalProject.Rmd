@@ -17,7 +17,7 @@ Q1: Of the individual donors in Hillary Clinton’s 2016 presidential campaign, 
 #loading in the data for Clinton's campaign donations from 2015-2016
 library(readr)
 Hillary_2016 <- read_csv("schedule_a-2026-11-30T15_12_10.csv")
-View(schedule_a_2026_11_30T15_12_10)
+View(Hillary_2016)
 ```
 
 ```{r}
@@ -43,3 +43,31 @@ Clinton's top 10 donors were collected from data from 2015-2016. The following a
 
 Q2: Who were the top 10 individual donors for Joe Biden's 2020 Presidential campaign? Was there any overlap from Clinton's campaign?
 
+```{r}
+#loading in the data for Biden's campaign donations from 2019-2020
+library(readr)
+Biden_2020 <- read_csv("schedule_a-2026-11-30T15_41_09.csv")
+View(Biden_2020)
+```
+
+```{r}
+#finding the top 10 donors
+Biden_top_10 <- Biden_2020 |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 10)
+```
+
+1. BIDEN VICTORY FUND - UNITEMIZED	99038384
+2. MILLER, JAMES	25000
+3. ROCKEFELLER, LARRY	16800
+4. HILAL, SAID	16000
+5. GANDHI, SAMIR	15600
+6. SAADIAN, BOBBY	15600
+7. ABRAMSON, RONALD D.	15000
+8. KHOSRAVI, FARHAD FRED	14000
+9. BIGGS, THOMAS H	12000
+10. BILES, BRIAN	11200
+
+Just looking at the top 10 donors, there is no overlap between Clinton and Biden's campaign donors.
