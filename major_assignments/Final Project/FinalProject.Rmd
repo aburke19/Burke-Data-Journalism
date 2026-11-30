@@ -155,6 +155,146 @@ nrow(shared_donors)
 
 Again, there are no shared donors between any of the candidates (unless there is something wrong with my data)
 
-Q5: Because this data does not include gender, I want to look at the donors by state. How many donations for each candidate came from each state?
+Q5: Because this data does not include gender, I want to look at the donors by state for now. How many donations for each candidate came from each state?
+
+```{r}
+#amount of money in each state donated to Clinton's campaign
+Hillary_by_state <- Hillary_2016 |>
+group_by(contributor_state) |>
+summarise(total_donations = sum(contribution_receipt_amount)) |>
+arrange(total_donations)
+```
+
+CT	5000
+HI	5000
+NJ	5000
+NM	5000
+OH	5000
+PA	5000
+MI	5400
+MO	5400
+SC	5400
+IL	10000
+TX	10800
+ME	15800
+MD	25800
+FL	41200
+CA	76900
+NY	6427082
+
+```{r}
+#amount of money in each state donated to Biden's campaign
+Biden_by_state <- Biden_2020 |>
+group_by(contributor_state) |>
+summarise(total_donations = sum(contribution_receipt_amount)) |>
+arrange(total_donations)
+```
+
+KS	16800.0
+AR	22400.0
+RI	26200.0
+ME	27400.0
+HI	32400.0
+NH	43000.0
+WI	46200.0
+TN	47600.0
+IN	48400.0
+SC	48550.0
+WY	48650.0
+MO	53040.0
+KY	59200.0
+DE	66600.0
+ZZ	72200.0
+AL	77400.0
+NM	86400.0
+OR	94800.0
+MI	96000.0
+NC	103600.0
+LA	107800.0
+GA	113364.1
+AZ	121200.0
+MN	170450.0
+OH	171400.0
+CT	195300.0
+NJ	220100.0
+NV	252200.0
+CO	277688.0
+PA	291650.0
+VA	343100.0
+IL	372600.0
+WA	442200.0
+TX	451850.0
+MD	461215.2
+FL	579900.0
+MA	610550.0
+NY	1651760.0
+CA	2868983.0
+DC	99470484.1
+
+```{r}
+#amount of money in each state donated to Harris' campaign
+Harris_by_state <- Harris_2024 |>
+group_by(contributor_state) |>
+summarise(total_donations = sum(contribution_receipt_amount)) |>
+arrange(total_donations)
+```
+
+RI	23200
+IA	25000
+KS	29800
+AK	30050
+IN	33200
+NV	33200
+ID	34800
+NE	36400
+VT	43000
+ME	43200
+SC	43200
+UT	43200
+NH	45200
+OH	54800
+HI	63500
+TN	72400
+ZZ	73300
+AZ	85200
+MO	92590
+WI	100400
+NM	101850
+MN	110800
+MI	127600
+GA	141900
+CT	159200
+NJ	173800
+OR	195900
+NC	198200
+CO	245400
+PA	248880
+VA	255800
+DC	281100
+MD	295100
+TX	337500
+IL	341400
+FL	436500
+WA	661700
+MA	769832
+NY	1257750
+CA	2624161
 
 Q6: Create a map that includes each candidate and how much money they received from each state.
+
+```{r}
+#Join the three by_state datasets into one
+All_candidates_by_state <- Hillary_by_state |>
+rename(Hillary = total_donations) |>
+full_join(Biden_by_state |> rename(Biden = total_donations),
+by = "contributor_state") |>
+full_join(Harris_by_state |> rename(Harris = total_donations),by = "contributor_state") |>
+mutate(across(c(Hillary, Biden, Harris)))
+
+View(All_candidates_by_state)
+write_csv(All_candidates_by_state, "All_candidates_by_state.csv")
+```
+
+https://datawrapper.dwcdn.net/jgHeZ/1/
+
+This map needs some work, but I will continue to work on editing it. I also may need to gather more data.
