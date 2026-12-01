@@ -295,6 +295,6 @@ View(All_candidates_by_state)
 write_csv(All_candidates_by_state, "All_candidates_by_state.csv")
 ```
 
-https://datawrapper.dwcdn.net/jgHeZ/1/
+https://datawrapper.dwcdn.net/jgHeZ/2/
 
 This map needs some work, but I will continue to work on editing it. I also may need to gather more data.
