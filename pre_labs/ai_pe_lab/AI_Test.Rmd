@@ -1,5 +1,135 @@
 ---
-title: "AI_Test"
+title: "Receipt Extraction with the Claude API"
 output: html_document
 ---
 
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Overview
+
+This document sends `receipts.pdf` to the Claude API, extracts the line items from every receipt, and saves the results to a CSV with three columns: **Receipt Title**, **Item**, and **Cost**. Tax and total rows are excluded, item descriptions are copied verbatim, and anything unclear is marked `UNSURE` in all three columns.
+
+Make sure `receipts.pdf` is in your working directory and that `ANTHROPIC_API_KEY` is set in your `.Renviron`.
+
+## Load packages
+
+```{r packages}
+# install.packages(c("httr2", "jsonlite", "base64enc", "knitr"))
+library(httr2)
+library(jsonlite)
+library(base64enc)
+library(knitr)
+```
+
+## Settings
+
+```{r settings}
+api_key <- Sys.getenv("ANTHROPIC_API_KEY")
+if (api_key == "") stop("ANTHROPIC_API_KEY not found. Check your .Renviron and restart R.")
+
+pdf_path <- "receipts.pdf"
+out_path <- "receipts_output.csv"
+
+# Encode the PDF so it can be sent to the API (32 MB max per request)
+pdf_b64 <- base64encode(pdf_path)
+```
+
+## Prompt
+
+```{r prompt}
+prompt <- '
+The attached PDF contains images of multiple receipts. Extract the purchased line items from EVERY receipt.
+
+For each receipt, find the fields labeled "receipt", "manager", "date", "description", "tax", "total", and "amount". Use them to identify the receipt and its line items.
+
+Rules:
+1. Receipt title: use the name printed at the top of the receipt. Three receipts are titled "Cash Receipt". Label them exactly:
+   "Cash Receipt Bottom Left", "Cash Receipt Center", and "Cash Receipt Bottom Right" (based on their position on the page).
+2. Item: the item description exactly as printed (the text is gibberish/Latin). Copy it verbatim. Do NOT correct, translate, normalize, or guess at alternative wording.
+3. Cost: the price paid for that item, exactly as printed.
+4. Do NOT include tax or total rows.
+5. If you are not sure about a receipt title, item, or cost (e.g., blurry, cut off, ambiguous), output the string "UNSURE" in ALL THREE fields for that row instead of guessing.
+
+Return ONLY a JSON array, with no commentary and no markdown code fences. Each element must look like:
+{"receipt_title": "...", "item": "...", "cost": "..."}
+'
+```
+
+## Call the Claude API
+
+```{r api-call}
+body <- list(
+  model = "claude-sonnet-5-5",
+  max_tokens = 8000,
+  temperature = 0,
+  messages = list(
+    list(
+      role = "user",
+      content = list(
+        list(
+          type = "document",
+          source = list(
+            type = "base64",
+            media_type = "application/pdf",
+            data = pdf_b64
+          )
+        ),
+        list(type = "text", text = prompt)
+      )
+    )
+  )
+)
+
+resp <- request("https://api.anthropic.com/v1/messages") |>
+  req_headers(
+    `x-api-key` = api_key,
+    `anthropic-version` = "2023-06-01",
+    `content-type` = "application/json"
+  ) |>
+  req_body_json(body, auto_unbox = TRUE) |>
+  req_timeout(300) |>
+  req_perform() |>
+  resp_body_json()
+```
+
+## Parse the response
+
+```{r parse}
+raw_text <- paste(
+  vapply(resp$content, function(x) if (!is.null(x$text)) x$text else "", character(1)),
+  collapse = "\n"
+)
+
+# Strip code fences in case the model adds them anyway
+clean_text <- gsub("^```(json)?\\s*|\\s*```$", "", trimws(raw_text))
+
+items <- fromJSON(clean_text, simplifyDataFrame = TRUE)
+
+result <- data.frame(
+  `Receipt Title` = as.character(items$receipt_title),
+  Item            = as.character(items$item),
+  Cost            = as.character(items$cost),
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+```
+
+## Save the CSV
+
+```{r save}
+write.csv(result, out_path, row.names = FALSE)
+message("Wrote ", nrow(result), " rows to ", out_path)
+```
+
+## Results
+
+```{r results}
+kable(result)
+```
+
+## Notes
+
+- `Cost` is kept as text so `UNSURE` rows and exact formatting (such as `$` signs) are preserved. To convert to numbers afterward: `as.numeric(gsub("[$,]", "", result$Cost))`.
+- Spot-check the CSV against the PDF, especially the three Cash Receipt labels, since their positions are determined from the page layout.
