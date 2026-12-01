@@ -1,0 +1,269 @@
+---
+title: "Trust, but Verify: Measuring How Accurate Your AI Results Are"
+author: "Aidan Hughes and our friend Claude"
+date: "12-01-2026"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## What's on tap
+
+In the last pre-lab, we got Claude to pull a table out of a scanned image of receipts. It handed us back a nice, tidy data frame. Every row had a receipt name, an item, and a cost. It *looked* great.
+
+But did you actually check it? We're going to start today by running that exact same request again, and this time, we're going to hold Claude's answer up against the real receipts.
+
+Here's the single most important thing to understand about using AI in reporting: **AI output always looks right.** It never comes back with a red squiggly line under the parts it got wrong. So "it looks fine" tells you nothing. The only way to know whether you can use it is to *measure* how often it's right.
+
+The method for doing that is the same one researchers, data journalists, and the AI companies themselves use, and it's not complicated:
+
+1. **Do a small piece of the work yourself, by hand.** This is your "answer key" (sometimes called "ground truth" or a "gold standard").
+2. **Have the AI do the same piece.**
+3. **Line up your answers next to the AI's answers and count how often they match.** That's your **accuracy rate**.
+4. **Decide whether that accuracy rate is good enough for what you're trying to say in your story.** If not, change something (the prompt, the model, the approach) and measure again.
+
+Here's the plan for today:
+
+- **Part 1:** We'll re-run last pre-lab's receipts extraction and see why checking matters. Then we'll walk through the ideas behind measuring accuracy.
+- **Part 2:** You'll do the whole process yourself on a new document. You'll make the reporting decisions, build an answer key by hand, and write a request that gets AI to write the code for you. Then you'll run that code and check that it did the job right.
+
+You don't need to know how to write all the code for Part 2 yourself. That's the point. You need to know *what* to ask for and *how to check* what you get back.
+
+## Packages
+
+```{r packages, message=FALSE}
+library(tidyverse)
+library(httr2)
+library(jsonlite)
+library(curl)
+```
+
+## API key
+
+This uses the same `ANTHROPIC_API_KEY` you set up in your `.Renviron` file last time.
+
+### Set up your API key (only if you need to)
+
+If you haven't set up your key yet, or the check below prints `FALSE`, run this code in the **Console** and update the API key in your `.Renviron` file. Do NOT paste the API key in this notebook.
+
+Then click on **Session → Restart R**.
+
+```{r edit-renviron, eval=FALSE}
+usethis::edit_r_environ()
+```
+
+### Check that R can find it
+
+```{r key}
+api_key <- Sys.getenv("ANTHROPIC_API_KEY")
+has_key <- nzchar(api_key)
+has_key
+```
+
+## Step 4 — Write your request for code
+
+Here's the kind of request most people type first:
+
+> *write r code to get the drive chart out of a football pdf with ai and check if its accurate*
+
+Think about everything the AI has to guess:
+
+- Which AI service? (It'll probably pick OpenAI's, or some package you don't have.)
+- How do we connect to it? (It may tell you to paste your API key straight into the code. Never do that.)
+- Which columns? What should they be called? (It'll invent names that don't match your answer key.)
+- Accurate compared to *what*? (It doesn't know you have an answer key, or what it looks like.)
+- How should accuracy be calculated? (It might use a `left_join()` and silently drop made-up rows.)
+
+The AI will guess at every one of those, and it will present those guesses with the same confidence it uses for everything else. You'd spend the next hour fixing code that was never going to fit your project.
+
+### The ingredients of a good request
+
+A good request for code answers the AI's questions before it has to guess. For each ingredient, there's an example of what it might sound like **for the receipts**. You'll write your own version **for the drive chart**.
+
+1. **The goal, in plain English.** What are you trying to end up with, and why?
+   *e.g., "I want to use the Claude API to extract every item from a scanned page of receipts, then measure how accurate the extraction is by comparing it to an answer key I typed by hand."*
+
+2. **Your tools.** Where you're working and what you have.
+   *e.g., "I'm working in an R Markdown file in RStudio, with tidyverse, httr2, jsonlite and curl loaded. Please don't use any other packages."*
+
+3. **Working code to build from.** This is the most powerful ingredient. If you have code that already works, include it and say "reuse this." The AI guesses far less when it can see how you already do things. (We'll attach this part for you in Step 5: your helper functions and an example prompt.)
+
+4. **Your data, described exactly.** The file name, where the table is, the exact column names you want and what each one means, the unique ID, how many rows there should be, and anything tricky about the layout. Also describe your answer key: its name and its columns. (We'll attach a printout of your answer key's structure, too.)
+   *e.g., "The file is receipts.pdf, one page with six receipts in a 2x3 grid. I want receipt (its position, like top_left), line (the item's order on its receipt), item (the description exactly as printed), and cost. Each item is identified by receipt + line."*
+
+5. **What "done" looks like.** Exactly which results you want at the end.
+   *e.g., "At the end, I want a table of my values next to Claude's, the accuracy rate for item and for cost, the share of rows where both are right, and how many items Claude missed or made up."*
+
+6. **Rules and guardrails.** Things it must or must not do.
+   *e.g., "Read the API key with Sys.getenv('ANTHROPIC_API_KEY') and never print it. Use the model claude-haiku-4-5. Upload the PDF once and make only one extraction request. Don't change my answer key. Count missing or made-up rows as wrong."*
+
+7. **How you want the answer.** The format that's easiest for *you* to use and check.
+   *e.g., "Give me separate R Markdown code chunks, one step per chunk, with a one-sentence explanation before each and comments on anything a beginner might not understand. If anything about my request is unclear, tell me what you're assuming."*
+
+### Write it
+
+Write your request in the chunk below, between the quotation marks. Cover ingredients 1, 2, 4, 5, 6 and 7 in your own words, for the **drive chart**. Use your answers from Step 1. Plain English is fine. It's a request, not code.
+
+Two tips:
+
+- **Be specific about numbers and names.** "The six columns in my table" is vague. Listing them by name is specific.
+- **If you want to say something in quotes inside your request, use single quotes** (`'Field Goal'`), since the whole request is already wrapped in double quotes.
+
+```{r my-request}
+my_request <- "
+WRITE YOUR REQUEST HERE.
+"
+```
+
+Now we attach ingredient 3 (your working code) and the structure of your answer key, so you don't have to retype them (and possibly retype them wrong). Two new functions here:
+
+- `deparse()` turns a function back into the text of its code, so we can attach `ask_claude()` and friends to the request.
+- `capture.output()` grabs whatever a command would print (here, `glimpse(answer_key_drives)`) and saves it as text.
+
+```{r full-request}
+attachments <- paste(
+  "Here are helper functions already defined in my R Markdown file. Please reuse them",
+  "as-is rather than writing new ones:",
+  "",
+  "upload_pdf <-", paste(deparse(upload_pdf), collapse = "\n"),
+  "",
+  "ask_claude <-", paste(deparse(ask_claude), collapse = "\n"),
+  "",
+  "parse_json_reply <-", paste(deparse(parse_json_reply), collapse = "\n"),
+  "",
+  "Here is a prompt I used to get Claude to extract a table from a different PDF,",
+  "as an example of the style that worked:",
+  receipts_prompt,
+  "",
+  "My answer key is a data frame called answer_key_drives. Here is its structure:",
+  paste(capture.output(glimpse(answer_key_drives)), collapse = "\n"),
+  sep = "\n"
+)
+
+full_request <- paste(my_request, attachments, sep = "\n\n")
+
+cat(full_request)
+```
+
+Read through what that printed. That's a long request! That's normal. Notice how little of it is about code, and how much of it is about *your* task, *your* data and *your* rules. That's where your expertise comes in.
+
+Before you send it, check your request against this list:
+
+- [ ] Does it name all six columns, exactly as spelled in your answer key?
+- [ ] Does it say how many drives each team should have, so the code can catch made-up drives?
+- [ ] Does it say how to treat missed or made-up drives (as wrong)?
+- [ ] Does it say how to compare text (for example, ignoring capitalization and extra spaces)?
+- [ ] Does it say which model to use and never to print the API key?
+- [ ] Does it ask the AI to tell you its assumptions?
+
+## Step 5 — Send it
+
+You have two options:
+
+- **Option A:** copy everything that `cat()` printed above and paste it into [claude.ai](https://claude.ai). This is handy because you can ask follow-up questions in the same conversation.
+- **Option B:** send it from right here with `ask_claude()`. We'll use a stronger model, since writing code is harder than reading a table.
+
+**Either way, we print the code, we don't run it.** Never run code you haven't read.
+
+```{r code-response, eval=has_key, error=TRUE}
+# A quick check so we don't send a blank request
+if (str_detect(my_request, "WRITE YOUR REQUEST HERE")) {
+  stop("Write your request in the my_request chunk first!")
+}
+
+generated_code <- ask_claude(full_request, model = "claude-sonnet-5-5", max_tokens = 16000)
+
+cat(generated_code)
+```
+
+## Step 6 — Read it before you run it
+
+**Start with any assumptions or notes the AI wrote before the code.** That's often where the most useful information is. While we were writing this pre-lab, an early version of our own request asked Claude to count the drives it "made up," but didn't say how many drives each team really had. Claude pointed out the problem: we'd only hand-checked 8 drives, so for the others, there was no way to tell a real drive from an invented one. It was right! Our request asked for something impossible. If the AI flags a problem with *your* request, take it seriously, fix your request, and send it again.
+
+Then go through the code and check:
+
+- **Does it only use the packages we have?** Look for any `library()` calls you don't recognize.
+- **Does it use the column names that actually exist** in `answer_key_drives`, and the names you asked for?
+- **Is the API key safe?** It should only come from `Sys.getenv()`. If you see a key typed into the code, or anything that prints `api_key`, stop.
+- **How many API calls does it make?** You should need one upload and one extraction. A loop that calls Claude for every row could get expensive.
+- **Does it keep made-up rows,** with a `full_join()` or a count check, like we talked about in Part 1?
+- **Is anything out of date?** AI models learn from code written in the past, so they sometimes include settings that have since changed. When we tested this, Claude added an old "beta" setting for the Files API that isn't needed anymore. It was harmless, but "it's in the code" doesn't mean "it's needed." If you're unsure about something, ask about it.
+- **Do you understand each step?** If a line confuses you, ask! *"Explain what this line does: `...`"* is a perfectly good follow-up. You're responsible for this code, so you need to know what it does.
+
+## Step 7 — Run it, one chunk at a time
+
+Copy the AI's code into the chunks below, **one step per chunk**, and run each one before adding the next. Look at the result of every chunk. Does it look the way you expected? Add more chunks if you need them (**Cmd/Ctrl + Option/Alt + I**).
+
+```{r your-code-1}
+# Paste the AI's first chunk here
+
+```
+
+```{r your-code-2}
+# Paste the AI's next chunk here
+
+```
+
+```{r your-code-3}
+# Paste the AI's next chunk here
+
+```
+
+**When something breaks** (and something often does), don't just say "it didn't work." Go back to the chatbot and give it:
+
+1. the exact code you ran,
+2. the **full** error message, copied and pasted, and
+3. what you expected to happen.
+
+> *I ran this chunk:* `[paste code]` *and got this error:* `[paste full error]`. *I expected it to give me a data frame with one row per drive. What's wrong?*
+
+If you sent your request with `ask_claude()`, the easiest way to follow up is to paste `full_request` plus the error into claude.ai.
+
+**When it runs but the results look wrong,** that's actually the more dangerous case, because nothing tells you something's off. Describe what you expected versus what you got: *"Claude returned 30 drives but the chart only has 28"* or *"the net_yards accuracy is 100% but I can see two rows where they don't match."*
+
+## Step 8 — Check the code's work
+
+The code says your accuracy is some number. Is it right? Spend a few minutes checking:
+
+- **Count the rows.** How many drives did Claude extract for each team? Does that match the numbers you found in Step 1?
+- **Check a couple of matches by hand.** Pick two rows the code says are right and, if there are any, two it says are wrong. Look at them yourself. Does the code agree with your eyes?
+- **Recompute one number yourself.** If the code says `how_given_up` accuracy is 87.5%, that should be 7 out of 8. Count them.
+- **Make sure it compared against *your* answer key,** not something the AI made up. Run `answer_key_drives` again and confirm your values are still there.
+
+If any check fails, you've found a bug in the code, and that's exactly what this step is for. Go back to Step 7 and tell the AI what you found.
+
+## Step 9 — Is it good enough?
+
+There's no magic accuracy number that makes AI output "safe" to use. It depends entirely on what you're going to say with it.
+
+- If you're writing about an overall pattern ("*most of Seattle's drives ended in punts*"), a small error rate might not change your finding, though you'd want to make sure the errors aren't all going in one direction.
+- If you're going to publish a specific fact ("*New England's 14th drive went 65 yards for a touchdown*"), **that individual fact needs to be checked by a human**, every time, no matter how accurate the AI is overall.
+
+A few more things to keep in mind:
+
+- **Small samples are noisy.** With 8 drives, every single mistake moves your accuracy rate by 12.5 percentage points. For a real project, check more.
+- **Accuracy depends on the document, not just the AI.** The receipts were a low-resolution photo. The gamebook is a real PDF with a clean table. The same model can be great at one and terrible at the other, so you measure again for every new task.
+- **If you change the prompt to fix mistakes, check a *new* sample.** If you keep tweaking until your same 8 drives hit 100%, you haven't proven the AI is perfect. You've just tuned it to the 8 rows you were staring at. Change the seed, draw a fresh sample, and measure again.
+- **Report your method.** If AI helped you build a dataset for a story, the newsroom version of "show your work" is being able to say: "We hand-checked a random sample of N records, and the AI matched our values X% of the time."
+
+**Want more practice?** Try the same process on another table in the gamebook. The "Final Defensive Statistics" on page 6 is a good next challenge: lots of players, lots of numeric columns. You'll need to redo Steps 1 to 3 and rewrite ingredients 4 and 5 of your request. Everything else carries over.
+
+# ANSWER THIS:
+
+1. When you re-ran last pre-lab's receipts extraction in Part 1, what did you find when you compared it to the PDF? Give at least one specific example of something Claude got wrong (or, if it got everything right, explain how you checked).
+
+2. Paste the request you wrote in Step 4 (just your `my_request`, not the attachments). Which ingredient was hardest to write, and why?
+
+3. What assumptions or warnings did the AI include with its code? Did any of them make you change your request? Did you have to fix anything in the code, or ask any follow-up questions? What went wrong, and what did you tell it?
+
+4. What accuracy did your code report for the drive chart, overall and for each column? Did Claude return the right number of drives for each team?
+
+5. Describe the checks you did in Step 8. Did the code's numbers hold up? How does the drive chart's accuracy compare to the receipts, and why do you think that is?
+
+6. Think about a story you might actually want to do with AI-extracted data (it can be from this class or your own reporting). What accuracy rate would you need before you'd be comfortable publishing a finding based on it, and why that number?
