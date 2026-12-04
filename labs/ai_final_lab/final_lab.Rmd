@@ -629,8 +629,8 @@ Open the site in your browser and click through to page 2 and page 3 using the p
 
 > *Write your answers here:*
 >
-> -
-> -
+> When you scroll between pages, you'll see that page one doesnt have a number, page two is "page 1" and page 3 is "page 2"
+> Each page has ten releases, so if you're going by 5 pages, you'd end up with 50 releases.
 > -
 > -
 > -
