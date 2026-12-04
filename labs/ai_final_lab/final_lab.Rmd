@@ -1,0 +1,666 @@
+---
+title: "Final Lab: Asking AI for Help (and Checking Its Work)"
+author: "Aidan Hughes (and Claude!)"
+date: "2026-12-02"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## About this lab
+
+All semester, you've learned to load, clean, combine, reshape, chart, map and scrape data in R. You've also learned that you won't always know the exact code for the next thing you need to do. That's normal. Working data journalists run into this every week.
+
+In this lab, each case study asks you to do something **we haven't covered in class**. You'll use the prompt template we built together to get AI to help you write the code. Then you'll check that the code did what you asked.
+
+What I'm grading is mostly *not* whether you got the right number. It's:
+
+1. **Your prompt.** Did you explain the context, the problem, what "done" looks like, the tools, the steps and the guardrails clearly enough that the AI didn't have to guess?
+2. **Your verification.** Did you prove, with your own checks, that the code did what you think it did?
+3. **Your judgment.** When the AI got something wrong or made an assumption, did you catch it, and what did you do about it?
+
+## Ground rules for AI in this lab
+
+* You **can** use an AI chatbot ([claude.ai](https://claude.ai) or whatever you prefer) to write code for Cases 1 to 3. The bonus case uses the Claude API helper functions from the AI pre-labs.
+
+* **Write your prompt in this notebook first, before you send it.** Then paste what you actually sent. If you rewrote it after seeing the AI's answer, show both versions. The point is to see how your thinking changed.
+
+* **Disclose everything.** For each case, paste a share link to your conversation (in claude.ai, click "Share" at the top right), *or* paste the AI's full response into the space provided.
+
+* **Never run code you haven't read.** Paste the code into this notebook one chunk at a time and run each chunk before you add the next one.
+
+* **Never paste an API key into a chatbot or into this notebook.**
+
+
+## The prompt template
+
+Here's the template we built in class. You'll use it for every case.
+
+Here's a link to the sample prompt we worked on together: https://docs.google.com/document/d/1HoSPtWyD0Nc7mQByi4yGTPFzwVi_Om67copjg5gYT6Q/edit?usp=sharing
+
+And here's a link to the original spreadsheet the prompt related to: https://docs.google.com/spreadsheets/d/1IthA-Fo2wTQdgrF9Z5J2U0H3uwjZRJkxc5ZV5-U3EKI/edit?usp=sharing
+
+As a reminder of what goes in each section:
+
+* **CONTEXT:** Basic background information about your task. What are you working on, and why?
+* **PROBLEM:** The issue, described in detail.
+* **DESIRED OUTCOME:** What should the final product look like? Be specific..
+* **TOOLS:** What should the AI use? R? Which packages? (Hint: tell it which ones you already know and use, and ask it not to bring in others unless it explains why.)
+* **TASK:** Explain, in plain and precise English, the logical steps the AI should take to solve the problem, *even if you don't know the code to do it*. This is the most important section. If you can't write out the steps, you aren't ready to ask yet.
+* **GUARDRAILS:** What should the AI avoid doing? What should it do if it runs into something unclear? Should it err on the side of caution?
+
+Optional additions, when they apply:
+
+* A sample of the data (for example, the output of `glimpse()` or `head()`)
+* Code you tried that didn't work, plus the **full** error message or an explanation of why the results the code produced weren't what you expected
+* Code you've used to do a similar task in the past
+
+## Load libraries and establish settings
+
+**Task** Create a codeblock and load the libraries you think you'll need. You can add more later as you go.
+
+```{r}
+# Turn off scientific notation
+options(scipen=999)
+
+# Load libraries
+#install.packages("tidytext")
+#install.packages("rvest")
+library(rvest)
+library(tidyverse)
+library(tidytext)
+```
+
+
+# Case 1: The committee that counted twice
+
+Remember lab 1? You found that "TRUMP NATIONAL COMMITTEE JFC, INC." was the top recipient of West Virginia WinRed contributions. The bonus question asked about committees that seemed to repeat. It turned out that "TRUMP NATIONAL COMMITTEE JFC, INC." and "TRUMP NATIONAL COMMITTEE JFC" are the *same* committee. Their names are written slightly differently in the `memo_text` column, so `group_by(memo_text)` treated them as two different recipients, and our total for the top recipient was wrong.
+
+Fixing every variation by hand with `case_when()` isn't realistic: there are nearly 300 different values. But look closely at `memo_text` and you'll notice that most values end with something like `(C00873893)`. That's the committee's **FEC ID**, a unique ID that the Federal Election Commission gives every political committee. Two different spellings of a name can still have the same ID.
+
+Your job: total up the contributions by committee **ID** instead of by committee **name**, and find out whether (and how) that changes lab 1's results.
+
+We haven't learned how to pull a piece of text out of the middle of a value. That's the part you'll need AI's help with.
+
+### Load the data
+
+```{r}
+wv_winred <- read_rds("data/wv_winred.rds")
+```
+
+### Step 1: Make the reporting decisions
+
+Before you write your prompt, look at the `memo_text` column yourself. Group by it and count it, or sort it in the viewer. Answer these:
+
+* What does a typical `memo_text` value look like? Copy two examples.
+* Where in the value is the FEC ID, and what does an FEC ID look like? (How does it start? How many characters is it?)
+* Are there `memo_text` values that **don't** have an ID? What are they, and how many rows do they cover?
+* When you total by ID, you'll need a name to display for each ID. If an ID has two different names, which one should you use?
+
+> *Write your answers here:*
+>
+> In the 'memo_text' column, the values all seem to start with "earmarked for..." followed by a fundraising committee name and an FEC ID. Examples are "Earmarked for TRUMP NATIONAL COMMITTEE JFC (C00873893)" and "Earmarked for TRUMP SAVE AMERICA JOINT FUNDRAISING COMMITTEE (C00770941)"
+> In these values, the FEC ID is at the very end, looking something similar to this, "C00770941". Each FEC ID starts with the letter "C" and contains 9 characters.
+> Some values do not include an FEC ID and are labeled as "CONTRIBUTION" or "Refund of Earmarked Contribution". When you ctrl+f search for the word "contribution", it appears in 1,939 rows out of 40,441, according to R.
+> Some IDs do account for different names, for example the ID C00873893 is listed for TRUMP NATIONAL COMMITTEE JFC and TRUMP NATIONAL COMMITTEE JFC, INC., which could make the data somewhat confusing. For the purpose of this lab, I think it would be a good idea for Claude to group any names that fall under the same FEC ID and use the name that appears most often for clarity.
+
+### Step 2: Write your prompt
+
+Think hard about the GUARDRAILS. For example, what should happen to the rows that don't have an ID?
+
+> **CONTEXT:** I am looking at a dataset that lists Winred donations in West Virginia. What I want to do is total up the contributions by FEC ID instead of by committee name to improve clarity when finding the top recipients.
+>
+> **PROBLEM:** The problem is that some committee names are listed under the same FEC ID, which led to R treating them as two separate recipients, when they are really the same.
+>
+> **DESIRED OUTCOME:** I want to pull a piece of text out of the middle of a value, so pull out the FEC ID when the value is written like [name, FEC ID]. Then I want it organized in descending order of aggregate amount to accurately show which recipient receievd the most in donations.
+>
+> **TOOLS:**I am working in R and understand tidyverse, and would like this code performed in Rmd format please.
+>
+> **TASK:**First, I would like you to look at each FEC ID and join together any recipients who have the same FEC ID and make sure they are counted as one recipient. If they use two different names, use the name that appears most often. Then, I want you to organize the spreadsheet rows by the aggregate amount to show who is the top recipient.
+>
+> **GUARDRAILS:**If you are confused by any of these instructions, please do not assume any information and ask for clarification. Do not make up any data or information. Simply write "ERROR" instead of generating your own info.
+
+If you provided AI a sample of the data or old/existing code, paste it here:
+
+
+
+### Step 3: The AI's response
+
+Paste a share link to your conversation.
+
+**Link:** https://claude.ai/share/f8eb0390-f68f-4495-bc05-d725ae8725b5
+
+### Step 4: Understanding the Response
+
+Now it's time to make sure we understand what's going on underneath the hood. Answer the following questions:
+
+* What are the existing parts of the code that you were/are already familiar with?
+* What are the parts of the code that are new and/or confusing to you?
+* Look up those functions and/or concepts. What's your understanding of how they work? (You can ask AI to explain it to you, but then you must describe your understand in YOUR OWN WORDS)
+* AI has a habit of making things more complicated than they need to be. Could the code be made simpler? Better?
+
+> *Write your answers here:*
+>
+> A lot of the parts of the code that Claude gave me were things I already knew. This includes filter, group_by, summarise, arrange,left_join, and select.
+> One line of code that confused me was "n_name_variants = n_distinct(committee_name),
+    .groups = "drop"
+I think if Claude included explanations of what each line of code meant as it went along, it would be a little easier for me to follow along, so that's something I could ask it to do in a future prompt.
+> After looking up what this line of code means, it was explained that it essentially shows which names had been merged together so I can confirm that it did what I intended it to do.
+> I think that this code did pretty much what I asked it to do and provided simple code chunks for each request. I think more labels could be added to help me understand each step in the process so I can verify that it did what I wanted correctly.
+
+
+### Step 5: Adjusting the code
+
+Based on your answers above, decide whether your code should be adjusted at all. If so, make sure you include those prompts/responses in the link you shared above.
+
+You may have to repeat this step multiple times.
+
+### Step 6: Run the code, one chunk at a time
+
+Once you're satisfied with the code that AI gave you (at least, before testing it out), paste and run the code below.
+
+```{r}
+# Paste the AI's first chunk here
+donations <- read_rds("data/wv_winred.rds")
+```
+
+```{r}
+# Paste the AI's next chunk here
+donations <- donations %>%
+  mutate(
+    row_order = row_number(),
+    memo_clean = str_squish(memo_text),
+    parts = str_match(memo_clean, pattern),
+    committee_name = parts[, 2],
+    fec_id = parts[, 3]
+  ) %>%
+  select(-parts, -memo_clean)
+```
+
+```{r}
+# Add more chunks if you need them
+pattern <- "^Earmarked for (.+?)\\s*\\((C\\d{8})\\)$"
+```
+
+```{r check-extraction}
+donations %>%
+  select(memo_text, committee_name, fec_id) %>%
+  head(10)
+```
+
+```{r unmatched}
+unmatched <- donations %>%
+  filter(is.na(fec_id)) %>%
+  count(memo_text, name = "n_rows", sort = TRUE)
+
+unmatched
+```
+
+```{r check-negatives}
+sum(donations$aggregate_amount < 0, na.rm = TRUE)
+```
+
+```{r count-names}
+name_counts <- donations %>%
+  filter(!is.na(fec_id)) %>%
+  group_by(fec_id, committee_name) %>%
+  summarise(
+    n_name = n(),
+    first_row = min(row_order),
+    .groups = "drop"
+  )
+
+name_counts
+```
+
+```{r canonical-names}
+canonical_names <- name_counts %>%
+  group_by(fec_id) %>%
+  arrange(desc(n_name), first_row, .by_group = TRUE) %>%
+  slice(1) %>%
+  ungroup() %>%
+  select(fec_id, committee_name)
+```
+
+```{r check-canonical}
+canonical_names %>%
+  count(fec_id) %>%
+  filter(n > 1)
+```
+
+```{r total-by-fec-id}
+totals_by_id <- donations %>%
+  filter(!is.na(fec_id)) %>%
+  group_by(fec_id) %>%
+  summarise(
+    total_amount = sum(aggregate_amount, na.rm = TRUE),
+    n_donations = n(),
+    n_name_variants = n_distinct(committee_name),
+    .groups = "drop"
+  )
+```
+
+```{r join-and-sort}
+top_recipients <- totals_by_id %>%
+  left_join(canonical_names, by = "fec_id") %>%
+  select(fec_id, committee_name, total_amount, n_donations, n_name_variants) %>%
+  arrange(desc(total_amount))
+
+top_recipients
+```
+
+```{r check-totals}
+sum(top_recipients$total_amount)
+sum(donations$aggregate_amount[!is.na(donations$fec_id)], na.rm = TRUE)
+```
+
+### Step 7: Check the code's work
+
+Here's the nice thing about this case: you already know one right answer. In lab 1, "TRUMP NATIONAL COMMITTEE JFC, INC." had $463,944.40 and "TRUMP NATIONAL COMMITTEE JFC" had $37,576.47. Write code below to show:
+
+* that the total for committee `C00873893` equals those two numbers added together;
+* that you **didn't lose any rows or dollars**: the number of rows and the sum of `amount` should be exactly the same before and after you added the ID column;
+* how many rows have no ID, and what you did with them.
+
+```{r}
+donations %>%
+filter(fec_id == "C00873893") %>%
+summarise(total_amount = sum(amount, na.rm = TRUE))
+```
+Yes, the total shows that the names were combined.
+
+```{r}
+nrow(wv_winred)
+nrow(donations)
+sum(wv_winred$amount, na.rm = TRUE)
+sum(donations$amount, na.rm = TRUE)
+```
+The FEC ID column did not remove any donations or change amounts.
+
+```{r}
+donations %>%
+filter(is.na(fec_id)) %>%
+summarise(
+rows_without_id = n(),
+total_amount = sum(amount, na.rm = TRUE))
+```
+
+Rows without ID comes out to 3208 with a total amount of 62,014.66
+
+**Q1a.** Did the code pass all three checks? If not, what went wrong, and what did you tell the AI?
+
+**A1a.** Yes, the code shows that it passes all three checks. The total for C00873893 was $501,520.87, which is the two amounts from Lab 1 combined. The number of rows and total dollar amount also remained the same after adding the FEC ID column. The rows without an FED ID were kept but excluded from the committee ID totals.
+
+**Q1b.** How many committee IDs had more than one name? List them. Is a different spelling always a typo, or could it mean something else? (Look up one of them on [fec.gov](https://www.fec.gov/data/) if you're not sure.)
+
+```{r}
+name_counts %>%
+group_by(fec_id) %>%
+summarise(
+number_of_names = n_distinct(committee_name),
+names = paste(unique(committee_name), collapse = "; "),
+.groups = "drop") %>%
+filter(number_of_names > 1) %>%
+arrange(desc(number_of_names))
+```
+
+**A1b.** Only C00832626	and C00873893 had different names.The first one is for WOMEN FOR AMERICA and WOMAN FOR AMERICA'S FREEDOM. The Second is for Earmarked for TRUMP NATIONAL COMMITTEE JFC and Earmarked for TRUMP NATIONAL COMMITTEE JFC, INC.
+
+**Q1c.** Redo lab 1's Q5 using committee IDs instead of names: which committee got the most money, how many contributions did it get, and what was the average contribution?
+
+**A1c.** The answer is C00873893, named TRUMP NATIONAL COMMITTEE JFC, INC., with a total of 28,203,628 contributions and an average contribution of 15,656
+
+```{r}
+top_recipients %>%
+mutate(average_contribution = total_amount / n_donations) %>%
+arrange(desc(total_amount)) %>%
+select(fec_id, committee_name, total_amount, n_donations, average_contribution) %>%
+slice(1)
+```
+
+**Q1d.** What did you decide to do with the rows that don't have a committee ID? Why? Is there anything in those rows that a reporter should follow up on?
+
+**A1d.** I decided to keep the rows without an FEC ID in the original dataset but exclude them from the committee ID totals. I think that as a reporter, you could use these rows to provide information about returned donations, but in general, I think it's better to just use the ones with FEC IDs to show where the money ultimately went.
+
+### Step 8: Trying again
+
+If the code that AI provided didn't produce the expected result, try again. What fixes might you need to make to the prompt?
+
+Make sure those follow up messages between you and AI are included in the link you provided, and paste the updated code below.
+
+If your first attempt running the code did produce the expected result, you can skip this step.
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+
+------------------------------------------------------------------------
+
+# Case 2: Which counties ran out of early-voting steam?
+
+In lab 9, you made a Datawrapper chart from one of these early-voting files. Each file covers one group of voters: Democrats, Republicans, unaffiliated voters, men, women, 18-to-24-year-olds and voters 65 and up. They're the first six days of early voting in Maryland's 2024 general election, which started on Thursday, Oct. 24.
+
+Here's the problem: these files are **wide**. Each county has its own column, and each day is a row. That was fine for Datawrapper, but it makes it hard to answer questions like "which counties' turnout grew the most over the week?" in R. Everything we've done all semester, like `group_by()` and `summarise()`, works best on **long** data, with one row per county, per day, per group.
+
+Your job: combine all seven files, change it from a wide dataframe to a long dataframe, then figure out which groups and which counties picked up steam over the week and which ones faded.
+
+### Look at the data
+
+The files are in `data/early_voting/`. Load them and look at them.
+
+```{r}
+
+```
+
+### Step 1: Make the reporting decisions
+
+* What does one number in these files represent? Is it the number of people who voted *that day*, or a running total since early voting began? How can you tell?
+* If you combine all seven files, what columns should the final dataframe have? How many rows should it have?
+* Can you add up the numbers across all seven files to get total early votes? Why or why not? (Think about who's counted in the "women" file and who's counted in the "dem" file.)
+* The early voting files don't include third-party voters. What does that mean if you compare party totals to gender totals?
+
+> *Write your answers here:*
+>
+> -
+> -
+> -
+> -
+
+### Step 2: Write your prompt
+
+You'll probably need two steps: combining and reshaping, then the day-to-day change. You can write one prompt that covers both, or two prompts. Either way, use the template.
+
+Remember the optional additions. The AI can't see these files, so a sample of what one looks like helps a lot. These files don't have personal information, so it's fine to paste a few rows.
+
+> **CONTEXT:**
+>
+> **PROBLEM:**
+>
+> **DESIRED OUTCOME:**
+>
+> **TOOLS:**
+>
+> **TASK:**
+>
+> **GUARDRAILS:**
+
+### Step 3: The AI's response
+
+Paste a share link to your conversation.
+
+**Link:**
+
+### Step 4: Understanding the Response
+
+Now it's time to make sure we understand what's going on underneath the hood. Answer the following questions:
+
+* What are the existing parts of the code that you were/are already familiar with?
+* What are the parts of the code that are new and/or confusing to you? In particular, find the part that turns the county columns into rows, and the part that calculates the change from the previous day.
+* Look up those functions and/or concepts. What's your understanding of how they work? (You can ask AI to explain it to you, but then you must describe your understanding in YOUR OWN WORDS)
+* Could the code be made simpler? Better?
+
+> *Write your answers here:*
+>
+> -
+> -
+> -
+> -
+
+### Step 5: Adjusting the code
+
+AI has a habit of making things more complicated than they need to be. Based on your answers above, decide whether your code should be adjusted at all. If so, make sure you include those prompts/responses in the link you shared above.
+
+You may have to repeat this step multiple times.
+
+### Step 6: Run the code, one chunk at a time
+
+Once you're satisfied with the code that AI gave you (at least, before testing it out), paste and run the code below.
+
+```{r}
+# Paste the AI's first chunk here
+
+```
+
+```{r}
+# Paste the AI's next chunk here
+
+```
+
+```{r}
+# Add more chunks if you need them
+
+```
+
+### Step 7: Check the code's work
+
+Write code to check all of these:
+
+* Your long dataframe has the number of rows you predicted in Step 1, and no `NA`s in the vote counts.
+* Pick one county and one group. Find its day 1 and day 2 numbers in the **original** CSV file, work out the change yourself, and confirm that your new dataframe says the same thing.
+* For one group, add up all the counties for day 1 in your long dataframe. Then add up the same row in the original wide file. They should match.
+
+```{r}
+
+```
+
+**Q2a.** Did the code pass? Did the AI make any assumptions you had to correct? For example, did it treat these as running totals, or try to add up all seven groups?
+
+**A2a.**
+
+### Step 8: Trying again
+
+If the code that AI provided didn't produce the expected result, try again. What fixes might you need to make to the prompt?
+
+Make sure those follow up messages between you and AI are included in the link you provided, and paste the updated code below.
+
+If your first attempt running the code did produce the expected result, you can skip this step.
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+### Step 9: Answer the questions
+
+**Q2b.** Statewide, which group's daily turnout grew the most from day 1 to day 6, in percentage terms? Which one fell the most? Write a sentence or two you could use in a story. (Remember: this is only the first six days of early voting.)
+
+**A2b.**
+
+```{r}
+
+```
+
+**Q2c.** Pick the group from Q2b that grew the most. Which three counties saw the biggest percentage increase for that group from day 1 to day 6? Were there any counties where it *fell*? Look at the actual number of voters, not just the percentages. Is a big percentage change in a small county as meaningful as one in a big county?
+
+**A2c.**
+
+```{r}
+
+```
+
+**Q2d.** Make a line chart in ggplot (like pre-lab 8) showing statewide turnout by day for at least three of the groups, with a clear title, labels and a source. Days 3 and 4 were Saturday and Sunday. What happens on those days, and what does it suggest about who votes early on weekends?
+
+**A2d.**
+
+```{r}
+
+```
+
+------------------------------------------------------------------------
+
+# Case 3: Every press release, not just page one
+
+In lab 12, you scraped the 10 most recent press releases from House Democratic Leader Hakeem Jeffries' website: <https://democraticleader.house.gov/media/press-releases>. Ten releases is enough to practice on, but not enough to say anything about how an office's message changes over time. Scroll to the bottom of that page and you'll see that there are many more pages of older releases.
+
+Democrats won control of the House in the Nov. 3, 2026 midterm election, and Jeffries is now in line to become Speaker. You want to know: **did the way Jeffries' office talks to the public change after the election?** To answer that, you need releases from before *and* after Nov. 3, which means going past the first page. You'll scrape the **first five pages**.
+
+Scraping one page is something you already know how to do. Getting R to repeat that across several pages, and to stitch the results together, is the part we haven't covered.
+
+### Step 1: Make the reporting decisions
+
+Open the site in your browser and click through to page 2 and page 3 using the page numbers at the bottom.
+
+* What changes in the URL when you go from page 1 to page 2 to page 3? What number does the URL use for the page labeled "1"? (Look closely. It's not what you'd expect.)
+* How many releases are on each page? How many do you expect to get from five pages?
+* Where on each page are the title, the date and the text of each release? Use the inspector tool. Is the text on the list page the *whole* release, or just the beginning of it?
+* What's the date range covered by the first five pages? Are there releases from both before and after Nov. 3?
+* Some releases focus on the cost of living (prices, healthcare costs, housing and so on). Which words would tell you a release is about that? Make a list. This is a reporting decision, not a coding one.
+
+> *Write your answers here:*
+>
+> -
+> -
+> -
+> -
+> -
+> -
+
+### Step 2: Write your prompt
+
+> *Write your full prompt here, using the template.*
+
+### Step 3: The AI's response
+
+Paste a share link to your conversation.
+
+**Link:**
+
+### Step 4: Understanding the Response
+
+Now it's time to make sure we understand what's going on underneath the hood. Answer the following questions:
+
+* What are the existing parts of the code that you were/are already familiar with?
+* What are the parts of the code that are new and/or confusing to you? In particular, find the part that repeats the scrape for every page, the part that pauses between requests, and the part that builds each page's URL.
+* Look up those functions and/or concepts. What's your understanding of how they work? (You can ask AI to explain it to you, but then you must describe your understanding in YOUR OWN WORDS)
+* Could the code be made simpler? Better?
+
+> *Write your answers here:*
+>
+> -
+> -
+> -
+> -
+
+### Step 5: Adjusting the code
+
+AI has a habit of making things more complicated than they need to be. Based on your answers above, decide whether your code should be adjusted at all. If so, make sure you include those prompts/responses in the link you shared above.
+
+You may have to repeat this step multiple times.
+
+### Step 6: Run the code, one chunk at a time
+
+Once you're satisfied with the code that AI gave you (at least, before testing it out), paste and run the code below.
+
+```{r}
+# Paste the AI's first chunk here
+
+```
+
+```{r}
+# Paste the AI's next chunk here
+
+```
+
+```{r}
+# Add more chunks if you need them
+
+```
+
+(This page changes every time the office posts a new release, so your five pages won't exactly match if you do this mutiple times over the next few days. That's fine. Just tell me the date range you got by the time you submit this.)
+
+### Step 7: Check the code's work
+
+Write YOUR OWN code to check:
+
+* The total number of rows matches what you expected in Step 1, and there are releases from all five pages.
+* Every release has a title, a date (as an actual date, not text) and some text.
+* The first release in your data matches the top of page 1 on the website, and the last one matches the bottom of page 5.
+* There are no duplicate releases (look back at `get_dupes()` from pre-lab 3). If you find any, look at which page each copy came from. Why might the same release show up twice? What should you do about it?
+
+```{r}
+
+```
+
+
+
+**Q3a.** Did the code pass all the checks? Did you find any duplicates, and what did you do about them? How accurate was your keyword list? Look at the ones it got wrong. Were they releases it missed, or releases it flagged that it shouldn't have? Change your keyword list if you need to, and explain what you changed. (Remember from the pre-lab: if you change your list to fix the mistakes in your sample, you've tuned it to those 15 releases. To truly test it, draw a new sample with a different seed.)
+
+**A3a.**
+
+### Step 8: Trying again
+
+If the code that AI provided didn't produce the expected result, try again. What fixes might you need to make to the prompt?
+
+Make sure those follow up messages between you and AI are included in the link you provided, and paste the updated code below.
+
+If your first attempt running the code did produce the expected result, you can skip this step.
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+```{r}
+
+```
+
+### Step 9: Answer the questions
+
+For these questions, split the releases into two groups: before the election (through Nov. 3, 2026) and after it.
+
+**Q3b.** How many releases did the office put out per week before and after the election? How often did releases mention Donald Trump before and after? What share were about the cost of living? Write two or three sentences you could put in a story, and be clear about the date range your data covers.
+
+**A3b.**
+
+```{r}
+
+```
+
+**Q3c.** Using what you learned in lab 12, make a top 10 list of words for the releases before the election and another for the releases after it. (Remember to use custom stop words.) What changed? Remember that you only have the text shown on the list page, not each full release. How does that limit what you can say?
+
+**A3c.**
+
+```{r}
+
+```
+
+------------------------------------------------------------------------
+
+# Bonus points:
+
+**R1.** Look back at your prompts for the warm-up and Cases 1 to 3. Which section of the template was hardest to write, and which one made the biggest difference in the code you got back? Give a specific example.
+
+**A-R1.**
+
+**R2.** Describe the most important mistake or assumption an AI made in this lab. How did you catch it? Would you have caught it if you hadn't done the checks?
+
+**A-R2.**
+
+**R3.** For each question/case you tackled, what's one thing you had to know without any help from AI to get the right answer?
+
+**A-R3.**
+
+**R4.** After this lab, when would you use AI to help write code for a story, and when wouldn't you? What would you tell an editor about how you checked the work?
+
+**A-R4.**
