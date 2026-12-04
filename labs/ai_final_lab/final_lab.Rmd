@@ -420,10 +420,10 @@ Now it's time to make sure we understand what's going on underneath the hood. An
 
 > *Write your answers here:*
 >
-> -
-> -
-> -
-> -
+> The parts of this code that I was familiar with was the functions like select, arrange, group by, mutate and ungroup to reconfigure the columns.
+> - The two functions that were newer to me were pivot_longer() and lag().
+> -pivot_longer() takes the county columns that were originally separated across the dataframe and turns them into rows and lag() looks at the previous row in a column
+> - I think this code could be improved by using bind_rows() to combine the seven files and mutate() to label each group.
 
 ### Step 5: Adjusting the code
 
@@ -470,11 +470,8 @@ arrange(county, group, Day) |>
 group_by(county, group) |>
 mutate(change = votes - lag(votes)) |>
 ungroup()
-
 nrow(ev_long)
-
 sum(is.na(ev_long$votes))
-
 glimpse(ev_long)
 ```
 
@@ -482,7 +479,6 @@ glimpse(ev_long)
 ev_statewide <- ev_long |>
 group_by(group, Day) |>
 summarise(total_votes = sum(votes))
-
 ev_change <- ev_statewide |>
 filter(Day == 1 | Day == 6) |>
 pivot_wider(
@@ -492,7 +488,6 @@ mutate(percent_change = ifelse(
 `1` == 0,
 NA,((`6` - `1`) / `1`) * 100)) |>
 arrange(desc(percent_change))
-
 ev_change
 ```
 ```{r}
@@ -503,16 +498,12 @@ pivot_wider(
 names_from = Day,
 values_from = votes) |> mutate(percent_change = ifelse(`1` == 0,
 NA, ((`6` - `1`) / `1`) * 100 ))
-
 ev_county_change |>
-  filter(group == "18-24") |>
-  arrange(desc(percent_change)) |>
-  slice_head(n = 3)
+filter(group == "18-24") |>
+arrange(desc(percent_change)) |>
+slice_head(n = 3)
 ```
 
-```{r}
-
-```
 
 ### Step 7: Check the code's work
 
@@ -523,12 +514,26 @@ Write code to check all of these:
 * For one group, add up all the counties for day 1 in your long dataframe. Then add up the same row in the original wide file. They should match.
 
 ```{r}
-
+nrow(ev_long)
+sum(is.na(ev_long$votes))
 ```
+
+```{r}
+ev_long |>
+filter(county == "Baltimore County", group == "Democrats", Day == 1 | Day == 2) |>
+select(county, group, Day, votes, change)
+```
+
+```{r}
+ev_long |>
+filter(group == "Democrats", Day == 1) |>
+summarise(total_votes = sum(votes, na.rm = TRUE))
+```
+
 
 **Q2a.** Did the code pass? Did the AI make any assumptions you had to correct? For example, did it treat these as running totals, or try to add up all seven groups?
 
-**A2a.**
+**A2a.** Yes, the long dataset had the expected amount of rows and no missing vote counts. The Day 1 and Day 2 change for the county and group I checked matched the original CSV, and the statewide Day 1 total also matched.
 
 ### Step 8: Trying again
 
@@ -554,18 +559,44 @@ If your first attempt running the code did produce the expected result, you can 
 
 **Q2b.** Statewide, which group's daily turnout grew the most from day 1 to day 6, in percentage terms? Which one fell the most? Write a sentence or two you could use in a story. (Remember: this is only the first six days of early voting.)
 
-**A2b.**
+**A2b.** The group that grew the most was 18-24 year old with an 84.587116% increase. 65 and up fell the most with -47.807584% decrease. I think in a news story, you could write about how young people are significantly growing in early voting in the election as of the first 6 days of early voting. This differs from the significant drop off of those 65 and above in early voting.
 
 ```{r}
+ev_statewide <- ev_long |>
+group_by(group, Day) |>
+summarise(total_votes = sum(votes, na.rm = TRUE))
 
+ev_change <- ev_statewide |>
+filter(Day == 1 | Day == 6) |>
+pivot_wider(names_from = Day, values_from = total_votes) |>
+mutate(percent_change = ((`6` - `1`) / `1`) * 100) |>  arrange(desc(percent_change))
+
+ev_change
 ```
 
 **Q2c.** Pick the group from Q2b that grew the most. Which three counties saw the biggest percentage increase for that group from day 1 to day 6? Were there any counties where it *fell*? Look at the actual number of voters, not just the percentages. Is a big percentage change in a small county as meaningful as one in a big county?
 
-**A2c.**
+**A2c.**Baltimore City, Prince George’s County and Dorchester County had the three largest percentage increases in early-voting turnout for the fastest-growing group. Prince George’s County had the largest actual increase, rising from 549 voters on Day 1 to 11,809 on Day 6. Baltimore City increased from 188 to 4,454 voters, while Dorchester County increased from 17 to 352. No counties experienced a decrease in turnout. Although Dorchester had a substantial percentage increase, the actual number of additional voters was much smaller than in Prince George’s County or Baltimore City.
 
 ```{r}
+biggest_group <- ev_change |>
+slice_max(percent_change, n = 1) |>
+pull(group)
 
+ev_county_change <- ev_long |>
+filter(group == biggest_group, Day == 1 | Day == 6) |>
+select(county, Day, votes) |>  pivot_wider(names_from = Day, values_from = votes) |>
+mutate(vote_change = `6` - `1`,
+percent_change = ((`6` - `1`) / `1`) * 100)
+
+ev_county_change |>
+arrange(desc(percent_change)) |>
+slice_head(n = 3)
+```
+```{r}
+ev_county_change |>
+  filter(vote_change < 0) |>
+  arrange(percent_change)
 ```
 
 **Q2d.** Make a line chart in ggplot (like pre-lab 8) showing statewide turnout by day for at least three of the groups, with a clear title, labels and a source. Days 3 and 4 were Saturday and Sunday. What happens on those days, and what does it suggest about who votes early on weekends?
