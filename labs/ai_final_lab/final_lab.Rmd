@@ -360,7 +360,15 @@ Your job: combine all seven files, change it from a wide dataframe to a long dat
 The files are in `data/early_voting/`. Load them and look at them.
 
 ```{r}
-
+library(tidyverse)
+library(tidycensus)
+ev_totals_18_24 <- read_csv("data/early_voting/ev_totals_18_24.csv")
+ev_totals_65_up <- read_csv("data/early_voting/ev_totals_65_up.csv")
+ev_totals_dem <- read_csv("data/early_voting/ev_totals_dem.csv")
+ev_totals_men <- read_csv("data/early_voting/ev_totals_men.csv")
+ev_totals_rep <- read_csv("data/early_voting/ev_totals_rep.csv")
+ev_totals_una <- read_csv("data/early_voting/ev_totals_una.csv")
+ev_totals_women <- read_csv("data/early_voting/ev_totals_women.csv")
 ```
 
 ### Step 1: Make the reporting decisions
@@ -372,10 +380,10 @@ The files are in `data/early_voting/`. Load them and look at them.
 
 > *Write your answers here:*
 >
-> -
-> -
-> -
-> -
+> Each number represents the number of votes that occured that day. You can tell because, for example, in ev_totals_18_24 there are 40 votes on Day 2 and 37 votes on day three. This means less people voted on Day three and the numbers do not represent a running total since early voting began.
+> For this dataset, there should be four columns. 'Day' which is the day the voting took place (1-6) 'County' which is the county that the voting took place 'Group' (Democrats, Republicans, unaffiliated, men, women, 18-24, 65 and up) and 'votes' the number of votes that took place on that day
+> You can't add up all the groups together because they can overlap. For example, a woman who votes for the Democratic Party would appear in both the women and Democrats files. Adding the seven files together would count some voters more than once.
+> The Democratic, Republican and unaffiliated files do not include third-party voters. But the men and women files include voters regardless of their political affiliation. So, the combined party totals will not necessarily equal the combined gender totals. The gender totals should include additional voters who belong to third parties.
 
 ### Step 2: Write your prompt
 
@@ -383,10 +391,10 @@ You'll probably need two steps: combining and reshaping, then the day-to-day cha
 
 Remember the optional additions. The AI can't see these files, so a sample of what one looks like helps a lot. These files don't have personal information, so it's fine to paste a few rows.
 
-> **CONTEXT:**
+> **CONTEXT:** I am working on a project in R. I have seven CSV files and each one contains early voting data from the first six days of a Maryland election. Each file represents a different group: Democrats, Republicans, unaffiliated voters, women, men, voters ages 18-24, and voters ages 65 and older.
 >
 > **PROBLEM:**
->
+>My problem is that these files are in a wide format, with each county getting its own column and each row represents a day of early voting. I need to combine all seven files and convert them into long format so I can analyze them by turnout by county, day and voter group
 > **DESIRED OUTCOME:**
 >
 > **TOOLS:**
