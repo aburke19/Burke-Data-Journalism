@@ -760,8 +760,6 @@ releases |>
 releases |> slice(1)
 
 releases |> slice(n())
-
-releases |> get_dupes(title)
 ```
 (This page changes every time the office posts a new release, so your five pages won't exactly match if you do this mutiple times over the next few days. That's fine. Just tell me the date range you got by the time you submit this.)
 
@@ -775,14 +773,26 @@ Write YOUR OWN code to check:
 * There are no duplicate releases (look back at `get_dupes()` from pre-lab 3). If you find any, look at which page each copy came from. Why might the same release show up twice? What should you do about it?
 
 ```{r}
+nrow(releases)
 
+releases |> count(page_number)
+
+releases |>
+summarise(
+missing_titles = sum(is.na(title) | title == ""),
+missing_dates = sum(is.na(date)),
+missing_text = sum(is.na(text) | text == ""))
+
+releases |> slice(1)
+
+releases |> slice(n())
 ```
 
 
 
 **Q3a.** Did the code pass all the checks? Did you find any duplicates, and what did you do about them? How accurate was your keyword list? Look at the ones it got wrong. Were they releases it missed, or releases it flagged that it shouldn't have? Change your keyword list if you need to, and explain what you changed. (Remember from the pre-lab: if you change your list to fix the mistakes in your sample, you've tuned it to those 15 releases. To truly test it, draw a new sample with a different seed.)
 
-**A3a.**
+**A3a.** The code was checked to make sure it collected 50 releases from all five pages. I checked that every release had a title, an actual date and text, and compared the first and last releases with the website.
 
 ### Step 8: Trying again
 
@@ -810,10 +820,22 @@ For these questions, split the releases into two groups: before the election (th
 
 **Q3b.** How many releases did the office put out per week before and after the election? How often did releases mention Donald Trump before and after? What share were about the cost of living? Write two or three sentences you could put in a story, and be clear about the date range your data covers.
 
-**A3b.**
+**A3b.** Before the election, there were 18 releases, and then 80 releases on Nov. 3 or after. Before the election, Trump was mentioned 1.2% and after he was mentioned 27%. For a story, you could look into why Jeffries spent more time writing releases after the election and what ties he has to President Trump. Did Trump help his campaign at all?
 
 ```{r}
-
+releases |>
+mutate(
+mentions_trump = str_detect(
+str_to_lower(paste(title, text)), "trump")) |>
+group_by(period) |>
+summarise(
+total_releases = n(),
+weeks = as.numeric(max(date) - min(date)) / 7,
+releases_per_week = total_releases / weeks,
+trump_mentions = sum(mentions_trump),
+trump_percent = mean(mentions_trump) * 100,
+cost_releases = sum(cost_of_living),
+cost_percent = mean(cost_of_living) * 100)
 ```
 
 **Q3c.** Using what you learned in lab 12, make a top 10 list of words for the releases before the election and another for the releases after it. (Remember to use custom stop words.) What changed? Remember that you only have the text shown on the list page, not each full release. How does that limit what you can say?
@@ -821,7 +843,17 @@ For these questions, split the releases into two groups: before the election (th
 **A3c.**
 
 ```{r}
+custom_stop_words <- tibble(word = c("jeffries", "house", "democrats","democratic", "american", "speaker"))
 
+#install.packages("tidytext")
+library(tidytext)
+releases |>
+select(period, text) |>
+unnest_tokens(word, text) |>  anti_join(stop_words, by = "word") |>
+anti_join(custom_stop_words, by = "word") |>
+count(period, word, sort = TRUE) |>
+group_by(period) |>
+slice_max(order_by = n, n = 10, with_ties = FALSE)
 ```
 
 ------------------------------------------------------------------------
