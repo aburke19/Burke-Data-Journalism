@@ -631,20 +631,27 @@ Open the site in your browser and click through to page 2 and page 3 using the p
 >
 > When you scroll between pages, you'll see that page one doesnt have a number, page two is "page 1" and page 3 is "page 2"
 > Each page has ten releases, so if you're going by 5 pages, you'd end up with 50 releases.
-> -
-> -
-> -
-> -
+> Each release has a title, publication date and short description or excerpt on the press release listing page. The title links to the individual release.
+> The dates span from Dec. 4 to sept. 16, so yes, the pges span from before and after Nov. 3.
+> Phrases you could include could be cost of living, affordability, housing, income, healthcare, rent, wages, bills, economic, economy.
+
 
 ### Step 2: Write your prompt
 
-> *Write your full prompt here, using the template.*
+> **CONTEXT:** I am working on a project in R, and I previously scraped data from the 10 most recent press releases from Hakeem Jeffries' website and analyzed the words in the releases.
+> **PROBLEM:**
+> Now I want to scrap the first five pages of releases from https://democraticleader.house.gov/media/press-releases?page=0. On this website, page 1 has no page number in the URL, page two uses 'page 1', and page 3 uses 'page 2'. Each page contains 10 releases, so I am expecting 50 releases.
+> **DESIRED OUTCOME:**
+> I need a code that scrapes the title, publication date and text for every release on the first five pages. Then, combine the results from all five pages into one dataset. It should include a column identifying which page each release is from. It should identify releases that discuss the cost of living using a keyword list. It should also allow me to analyze releases published before and after Nov. 3.
+> **TOOLS:**
+> I am familiar using tidyverse and R studio.
+> **GUARDRAILS:**If you are confused by any of these instructions, please do not assume any information and ask for clarification. Do not make up any data or information. Simply write "ERROR" instead of generating your own info.Also, keep this code beginner-friendly and create labels with a '#' at the beginning as you go along so I can see that you are doing everything i asked.
 
 ### Step 3: The AI's response
 
 Paste a share link to your conversation.
 
-**Link:**
+**Link:** https://claude.ai/share/fafc63cd-c5fc-4eec-8edd-a40c5576e617
 
 ### Step 4: Understanding the Response
 
@@ -657,10 +664,8 @@ Now it's time to make sure we understand what's going on underneath the hood. An
 
 > *Write your answers here:*
 >
-> -
-> -
-> -
-> -
+> - This code was pretty understandable, I was familiar with using keywords, if statements, tibble, mutate, select, distinct, and left_join.
+> - I don't think there was any code prvided that I did not understand, I think Claude did a good job at using my prompt to generate the code that I needed.
 
 ### Step 5: Adjusting the code
 
@@ -672,21 +677,92 @@ You may have to repeat this step multiple times.
 
 Once you're satisfied with the code that AI gave you (at least, before testing it out), paste and run the code below.
 
-```{r}
-# Paste the AI's first chunk here
-
-```
 
 ```{r}
-# Paste the AI's next chunk here
+get_links <- function(page_number) {
+  url <- paste0(base_url, "?page=", page_number)
+  Sys.sleep(1)
 
+  page <- read_html(url)
+
+  tibble(
+    title = page |> html_elements("a") |> html_text2(),
+    href = page |> html_elements("a") |> html_attr("href")
+  ) |>
+    filter(str_detect(href, "^(https://democraticleader\\.house\\.gov)?/media/press-releases/.+")) |>
+    mutate(
+      url = if_else(
+        str_starts(href, "/"),
+        paste0("https://democraticleader.house.gov", href),
+        href
+      ),
+      page_number = page_number + 1
+    ) |>
+    select(page_number, title, url) |>
+    distinct(url, .keep_all = TRUE)
+}
+
+links <- map_dfr(pages_to_scrape, get_links)
+
+links |> count(page_number)
+
+get_release <- function(url) {
+  Sys.sleep(1)
+
+  page <- read_html(url)
+
+  body_nodes <- page |> html_elements("#main-content p")
+
+  body_text <- body_nodes |>
+    html_text2() |>
+    str_c(collapse = " ")
+
+  date_pattern <- "(January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}, \\d{4}"
+
+  date_text <- page |>
+    html_text2() |>
+    str_extract(date_pattern)
+
+  tibble(
+    url = url,
+    date_text = date_text,
+    text = body_text
+  )
+}
+
+release_details <- map_dfr(links$url, get_release)
+
+releases <- links |>
+  left_join(release_details, by = "url") |>
+  mutate(
+    date = mdy(date_text),
+    search_text = str_to_lower(paste(title, text)),
+    cost_of_living = str_detect(search_text, str_c(cost_keywords, collapse = "|")),
+    period = case_when(
+      is.na(date) ~ NA_character_,
+      date < cutoff_date ~ "Before Nov. 3",
+      TRUE ~ "Nov. 3 or later"
+    )
+  ) |>
+  select(page_number, title, date, text, cost_of_living, period, url)
+
+nrow(releases)
+
+releases |> count(page_number)
+
+releases |>
+  summarise(
+    missing_titles = sum(is.na(title) | title == ""),
+    missing_dates = sum(is.na(date)),
+    missing_text = sum(is.na(text) | text == "")
+  )
+
+releases |> slice(1)
+
+releases |> slice(n())
+
+releases |> get_dupes(title)
 ```
-
-```{r}
-# Add more chunks if you need them
-
-```
-
 (This page changes every time the office posts a new release, so your five pages won't exactly match if you do this mutiple times over the next few days. That's fine. Just tell me the date range you got by the time you submit this.)
 
 ### Step 7: Check the code's work
