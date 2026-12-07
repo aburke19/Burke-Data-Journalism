@@ -840,7 +840,7 @@ cost_percent = mean(cost_of_living) * 100)
 
 **Q3c.** Using what you learned in lab 12, make a top 10 list of words for the releases before the election and another for the releases after it. (Remember to use custom stop words.) What changed? Remember that you only have the text shown on the list page, not each full release. How does that limit what you can say?
 
-**A3c.**
+**A3c.** When I tried to make a list of the top ten words, I wasn't getting any results. I think there was an error with my code but when I worked to fix it I was not able to find a solution.
 
 ```{r}
 custom_stop_words <- tibble(word = c("jeffries", "house", "democrats","democratic", "american", "speaker"))
