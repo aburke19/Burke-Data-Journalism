@@ -2,6 +2,7 @@
 title: "FinalProject"
 output: html_document
 ---
+#Milestone 2
 
 ```{r}
 #install.packages("tidytext")
@@ -298,3 +299,126 @@ write_csv(All_candidates_by_state, "All_candidates_by_state.csv")
 https://datawrapper.dwcdn.net/jgHeZ/2/
 
 This map needs some work, but I will continue to work on editing it. I also may need to gather more data.
+
+-----------------------------------------------------------------------------
+#Milestone 3
+
+From what I learned in Milestone 2, Clinton saw the most donors in New York, California and Florida. Biden had the most from California, New York and Massachusetts. Harris saw the most also from California, New York and Massachusetts. I don't think these findings are particularly newsworthy, given that California and New York are major democratic states that often have a lot of donors that give to Democratic candidates. But I wanted to get used to working with this data so I think it was good to start with.
+
+Originally, I wanted to explore how gender factors into these three campaigns. I found that gender is not a field in FEC filings, as the law does not require donors to report gender and it is not displayed in their data. However, some third party researchers and data aggregators use the FEC's itemized donor records to identify donors by gender when it is available in public record. They match donors names to public records like voter rolls or business directories.This is the kind of data that one website uses: https://www.opensecrets.org/elections-hub/contributors?tab=demographics.
+
+I used the data that they gathered to create my own csv files.
+
+Clinton https://www.opensecrets.org/pres16/donordemcid?id=N00000019
+```{r}
+library(readr)
+Clinton_gender_Sheet1 <- read_csv("Clinton_gender - Sheet1.csv")
+View(Clinton_gender_Sheet1)
+```
+Biden https://www.opensecrets.org/2020-presidential-race/joe-biden/demographics?id=N00001669
+```{r}
+library(readr)
+Biden_gender_Sheet1 <- read_csv("Biden_gender - Sheet1.csv")
+View(Biden_gender_Sheet1)
+```
+Harris
+```{r}
+library(readr)
+Harris_gender_Sheet1 <- read_csv("Harris_gender - Sheet1.csv")
+View(Harris_gender_Sheet1)
+```
+
+#Next, I want to interpret this data. I want to know how many women donated to each candidate and how many men. Then I want to know the amount donated by women and the amount donated by men.
+
+```{r}
+clinton <- read.csv("Clinton_gender - Sheet1.csv")
+
+female_people <- sum(as.numeric(gsub(",", "", clinton$female_donors)))
+male_people <- sum(as.numeric(gsub(",", "", clinton$male_donors)))
+
+female_dollars <- sum(as.numeric(gsub("[$,]", "", clinton$female_total)))
+male_dollars <- sum(as.numeric(gsub("[$,]", "", clinton$male_total)))
+
+data.frame(
+Gender = c("Female", "Male"),
+People = c(female_people, male_people),
+People_Percent = round(c(female_people, male_people) / (female_people + male_people) * 100, 2),
+Dollars = c(female_dollars, male_dollars),
+Dollar_Percent = round(c(female_dollars, male_dollars) / (female_dollars + male_dollars) * 100, 2))
+```
+
+```{r}
+biden <- read.csv("Biden_gender - Sheet1.csv")
+
+female_people <- sum(as.numeric(gsub(",", "", biden$female_donors)))
+male_people <- sum(as.numeric(gsub(",", "", biden$male_donors)))
+
+female_dollars <- sum(as.numeric(gsub("[$,]", "", biden$female_total)))
+male_dollars <- sum(as.numeric(gsub("[$,]", "", biden$male_total)))
+
+data.frame(
+Gender = c("Female", "Male"),
+People = c(female_people, male_people),
+People_Percent = round(c(female_people, male_people) / (female_people + male_people) * 100, 2),
+Dollars = c(female_dollars, male_dollars),
+Dollar_Percent = round(c(female_dollars, male_dollars) / (female_dollars + male_dollars) * 100, 2))
+```
+```{r}
+harris <- read.csv("Harris_gender - Sheet1.csv")
+
+female_people <- sum(as.numeric(gsub(",", "", harris$female_donors)))
+male_people <- sum(as.numeric(gsub(",", "", harris$male_donors)))
+
+female_dollars <- sum(as.numeric(gsub("[$,]", "", harris$female_total)))
+male_dollars <- sum(as.numeric(gsub("[$,]", "", harris$male_total)))
+
+data.frame(
+Gender = c("Female", "Male"),
+People = c(female_people, male_people),
+People_Percent = round(c(female_people, male_people) / (female_people + male_people) * 100, 2),
+Dollars = c(female_dollars, male_dollars),
+Dollar_Percent = round(c(female_dollars, male_dollars) / (female_dollars + male_dollars) * 100, 2))
+```
+
+Percent of donors that are Women
+- Clinton: 55%
+- Biden: 51%
+- Harris: 51%
+
+Percent of donors that are men
+- Clinton: 45%
+- Biden: 49%
+- Harris:48%
+
+Dollar percent by women
+- Clinton: 51%
+- Biden: 45%
+- Harris: 46%
+
+Dollar percent by men
+- Clinton: 48%
+- Biden: 55%
+- Harris: 54%
+
+Clinton had more women donate in general and women donated more money than men. Biden had more women donate but less money donated by women. Harris also had more women donate but less money donated by women.
+Also, Clinton had the most women donate out of the three candidates and Biden had the most amount of men. What else is interesting is that in all three campaigns, more women donated than men.
+
+#Summary:
+# I am researching the role of gender in presidential campaign fundraising, specifically looking at donations to Hillary Clinton's 2016 campaign, Joe Biden's 2020 campaign and Kamala Harris' 2024 campaign. I originally wanted to understand whether women and men contribute differently to presidential campaigns, and whether those patterns change depending on the candidate.
+# So far, I have found that women made up a larger share of identified donors in all three campaigns. Women accounted for 55% of Clinton's donors, 51% of Biden's and 51% of Harris'. However, women did not contribute the largest share of fundraising dollars in every election. They accounted for 51% of Clinton's fundraising, but only 45% of Biden's and 46% of Harris'. This suggests that women may donate more frequently while men give larger amounts on average. 
+# I also looked at where contributions came from geographically. California and New York were major sources of donations across all three campaigns. New York contributed the most to Clinton, while California was the largest source for Biden and Harris. I want to explore whether these patterns relate to where each candidate focused their campaign travel, particularly in competitive states, and whether campaign visits influenced fundraising.
+# I want to understand why more women are participating in campaign fundraising, and whether historic female nominees like Clinton and Harris influenced that participation.
+
+#creating data visualization in datawrapper
+```{r}
+combined_data <- bind_rows(
+"Biden" = biden,
+"Clinton" = clinton,
+"Harris" = harris,
+.id = "campaign")
+```
+```{r}
+write_csv(combined_data, "combined_data.csv")
+```
+#Here is a chart that visualizes some of these findings:
+https://datawrapper.dwcdn.net/oJsWb/1/
