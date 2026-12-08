@@ -404,10 +404,13 @@ Clinton had more women donate in general and women donated more money than men. 
 Also, Clinton had the most women donate out of the three candidates and Biden had the most amount of men. What else is interesting is that in all three campaigns, more women donated than men.
 
 #Summary:
-# I am researching the role of gender in presidential campaign fundraising, specifically looking at donations to Hillary Clinton's 2016 campaign, Joe Biden's 2020 campaign and Kamala Harris' 2024 campaign. I originally wanted to understand whether women and men contribute differently to presidential campaigns, and whether those patterns change depending on the candidate.
-# So far, I have found that women made up a larger share of identified donors in all three campaigns. Women accounted for 55% of Clinton's donors, 51% of Biden's and 51% of Harris'. However, women did not contribute the largest share of fundraising dollars in every election. They accounted for 51% of Clinton's fundraising, but only 45% of Biden's and 46% of Harris'. This suggests that women may donate more frequently while men give larger amounts on average. 
-# I also looked at where contributions came from geographically. California and New York were major sources of donations across all three campaigns. New York contributed the most to Clinton, while California was the largest source for Biden and Harris. I want to explore whether these patterns relate to where each candidate focused their campaign travel, particularly in competitive states, and whether campaign visits influenced fundraising.
-# I want to understand why more women are participating in campaign fundraising, and whether historic female nominees like Clinton and Harris influenced that participation.
+I am researching the role of gender in presidential campaign fundraising, specifically looking at donations to Hillary Clinton's 2016 campaign, Joe Biden's 2020 campaign and Kamala Harris' 2024 campaign. I originally wanted to understand whether women and men contribute differently to presidential campaigns, and whether those patterns change depending on the candidate.
+
+So far, I have found that women made up a larger share of identified donors in all three campaigns. Women accounted for 55% of Clinton's donors, 51% of Biden's and 51% of Harris'. However, women did not contribute the largest share of fundraising dollars in every election. They accounted for 51% of Clinton's fundraising, but only 45% of Biden's and 46% of Harris'. This suggests that women may donate more frequently while men give larger amounts on average. 
+
+I also looked at where contributions came from geographically. California and New York were major sources of donations across all three campaigns. New York contributed the most to Clinton, while California was the largest source for Biden and Harris. I want to explore whether these patterns relate to where each candidate focused their campaign travel, particularly in competitive states, and whether campaign visits influenced fundraising.
+
+I want to understand why more women are participating in campaign fundraising, and whether historic female nominees like Clinton and Harris influenced that participation.
 
 #creating data visualization in datawrapper
 ```{r}
