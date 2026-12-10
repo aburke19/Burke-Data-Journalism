@@ -425,3 +425,147 @@ write_csv(combined_data, "combined_data.csv")
 ```
 #Here is a chart that visualizes some of these findings:
 https://datawrapper.dwcdn.net/oJsWb/1/
+
+-----------------------------------------------------------------------------
+#Milestone 4
+
+The next thing that I want to do is look at what states each candidate spent the most money in during their campaigns. I want to see if this has any correlation to the amount of money in donations they receive from each state. To do this, I looked at the candidate spending data provided by the FEC website.
+
+For the sake of downloading data, I took data of each place the three campaigns spent money only when it was $5,000 or more. This was for Clinton (2015-2016), Biden (2019-2020), and Harris (2023-2024).
+
+#loading Clinton 2015-2016 spending ($5,000 or over)
+```{r}
+library(readr)
+Clinton_States <- read_csv("Clinton_States.csv")
+View(Clinton_States)
+```
+#Finding out which states Clinton's campaign gave the most to
+```{r}
+Clinton_Top_States <- Clinton_States |>
+group_by(contributor_state) |>
+summarise(total_donations = sum(contribution_receipt_amount)) |>
+arrange(total_donations)
+```
+The top 5 states are
+1. New York: 251,196,446.80
+2. Virginia: 7,122,284.45
+3. DC: 736,308.91
+4. California: 291,755.95
+5. Maryland: 95,800.00
+
+#loading Biden 2019-2020 spending ($5,000 or more)
+```{r}
+library(readr)
+Biden_States <- read_csv("Biden_States.csv")
+View(Biden_States)
+```
+#Finding out which states Biden's campaign gave the most to
+```{r}
+Biden_Top_States <- Biden_States |>
+group_by(contributor_state) |>
+summarise(total_donations = sum(contribution_receipt_amount)) |>
+arrange(total_donations)
+```
+The top 5 states are
+
+1. DC:	$355,853,178.29
+2. Massachusetts:	$5,336,149.89
+3. California:	$4,741,564.01
+4. New York:	$2169,778.02
+5. Nebraska:	$645,617.56
+
+#loading Harris 2023-2024 spending ($5,000 or more)
+```{r}
+library(readr)
+Harris_States <- read_csv("Harris_States.csv")
+View(Harris_States)
+```
+#Finding out which states Biden's campaign gave the most to
+```{r}
+Harris_Top_States <- Harris_States |>
+group_by(contributor_state) |>
+summarise(total_donations = sum(contribution_receipt_amount)) |>
+arrange(total_donations)
+```
+The top 5 states are
+1. DC: $859,207,268.2
+2. Massachusetts: $10,241,472.4
+3. New York: $3,848,049.2
+4. California: $3,132,108.8
+5. Washington: $676,700.0
+
+```{r}
+#finding the top 50 recipients for Clinton
+Clinton_50_States <- Clinton_States |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 50)
+```
+
+```{r}
+#finding the top 50 recipients for Biden
+Biden_50_States <- Biden_States |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 50)
+```
+
+```{r}
+#finding the top 50 recipients for Harris
+Harris_50_States <- Harris_States |>
+group_by(contributor_name) |>
+summarise(total_amount = sum(contribution_receipt_amount)) |>
+arrange(desc(total_amount)) |>
+slice_head(n = 50)
+```
+
+#Now I want to compare how much was spent on campaigning in each state and how much was donated to the campaign in each state
+```{r}
+clinton_combined <- Hillary_by_state %>%
+rename(amount_received = total_donations) %>%
+left_join(
+Clinton_Top_States %>%
+rename(total_spent = total_donations),
+by = "contributor_state") %>%
+select(contributor_state, amount_received, total_spent)
+```
+
+```{r}
+biden_combined <- Biden_by_state %>%
+rename(amount_received = total_donations) %>%
+left_join(
+Biden_Top_States %>%
+rename(total_spent = total_donations),
+by = "contributor_state") %>%
+select(contributor_state, amount_received, total_spent)
+```
+
+```{r}
+harris_combined <- Harris_by_state %>%
+rename(amount_received = total_donations) %>%
+left_join(
+Harris_Top_States %>%
+rename(total_spent = total_donations),
+by = "contributor_state") %>%
+select(contributor_state, amount_received, total_spent)
+```
+
+Im going to compare Biden and Harris using maps in datawrapper
+```{r}
+write_csv(harris_combined, "harris_combined.csv")
+```
+
+```{r}
+write_csv(biden_combined, "biden_combined.csv")
+```
+
+Biden: https://datawrapper.dwcdn.net/pyC3C/1/
+Harris: https://datawrapper.dwcdn.net/ZVmpG/1/
+
+From collecting this data, I found that some of the states that received the largest amounts of campaign spending also had the highest levels of donations. However, it is important to consider factors such as population size. For example, California is the most populous state in the country, which could help explain why it consistently ranks among the states with the highest campaign contributions and spending.
+
+I think this topic is newsworthy because it raises questions about the relationship between campaign spending, fundraising and voter support. Candidates who spend more time and money campaigning in certain states may have greater opportunities to connect with voters and build support. 
+
+It would be interesting to examine whether women made up a larger share of donors in states where candidates spent more time campaigning or directing resources. 
